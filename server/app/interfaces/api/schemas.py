@@ -106,9 +106,22 @@ class OllacraftEndPortal(BaseModel):
     frame_count: int = 0
     filled_count: int = 0
 
+class OllacraftDurability(BaseModel):
+    used: int
+    max: int
+
 class OllacraftSlot(BaseModel):
     name: str
     count: int
+    # Only for tools and armor
+    durability: Optional[OllacraftDurability] = None
+
+class OllacraftEquipment(BaseModel):
+    head: Optional[OllacraftSlot] = None
+    chest: Optional[OllacraftSlot] = None
+    legs: Optional[OllacraftSlot] = None
+    feet: Optional[OllacraftSlot] = None
+    offhand: Optional[OllacraftSlot] = None
 
 class OllacraftStatus(BaseModel):
     # False when the bot API cannot be reached (bot stopped, API disabled, wrong key...)
@@ -127,6 +140,8 @@ class OllacraftStatus(BaseModel):
     inventory: Dict[str, int] = {}
     # 36 entries in display order: 3 rows of 9, then the hotbar. Empty slots are null.
     inventory_slots: List[Optional[OllacraftSlot]] = []
+    # Armor pieces and off-hand item. Absent for bots older than this field.
+    equipment: Optional[OllacraftEquipment] = None
     last_action: Optional[OllacraftAction] = None
     recent_actions: List[OllacraftAction] = []
     decision_source: Optional[str] = None
