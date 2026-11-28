@@ -1,4 +1,5 @@
 import { useState, ReactNode } from "react";
+import { BedDouble, Box, Shield } from "lucide-react";
 import { resolveIcon, IconSource } from "@/lib/minecraftAssets";
 
 interface ItemIconProps {
@@ -17,30 +18,32 @@ const Placeholder = ({ size, children }: { size: number; children: ReactNode }) 
 // A retry adds a query string so the browser does not reuse the failed response
 const withRetry = (url: string, retries: number) => (retries === 0 ? url : `${url}?retry=${retries}`);
 
-// Faces of a cube seen from a corner (viewBox 32x32). Each 16x16 texture is mapped onto its parallelogram with a
-// matrix(a b c d e f): the texture x axis follows the first vector, the y axis the second, from the origin (e, f).
-const CUBE_FACES = [
-  { key: "top", matrix: "1 -0.5 1 0.5 0 8", shade: 0 },
-  { key: "left", matrix: "1 0.5 0 1 0 8", shade: 0.25 },
-  { key: "right", matrix: "1 -0.5 0 1 16 16", shade: 0.45 },
-] as const;
-
-const Cube = ({ source, size, retries, onError }: { source: Extract<IconSource, { type: "cube" }>; size: number; retries: number; onError: () => void }) => (
-  <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0" style={{ imageRendering: "pixelated" }}>
-    {CUBE_FACES.map(({ key, matrix, shade }) => (
-      <g key={key} transform={`matrix(${matrix})`}>
-        <image
-          href={withRetry(source[key], retries)}
-          width="16"
-          height="16"
-          preserveAspectRatio="none"
-          style={{ imageRendering: "pixelated" }}
-          onError={onError}
-        />
-        {/* Darken the side faces so the cube reads as lit from above */}
-        {shade > 0 && <rect width="16" height="16" fill="black" fillOpacity={shade} />}
-      </g>
-    ))}
+const Model = ({ source, size, retries, onError }: { source: Extract<IconSource, { type: "model" }>; size: number; retries: number; onError: () => void }) => (
+  <svg viewBox={source.viewBox.join(" ")} width={size} height={size} className="shrink-0" style={{ imageRendering: "pixelated" }}>
+    {source.faces.map((face, index) => {
+      // Textures can be mapped back to front: keep the region's position and size positive
+      const x = Math.min(face.uv[0], face.uv[2]);
+      const y = Math.min(face.uv[1], face.uv[3]);
+      const width = Math.abs(face.uv[2] - face.uv[0]);
+      const height = Math.abs(face.uv[3] - face.uv[1]);
+      return (
+        <g key={index} transform={`matrix(${face.matrix.join(" ")})`}>
+          {/* The nested svg clips the texture to the region of this face (and to the first animation frame) */}
+          <svg x={x} y={y} width={width} height={height} viewBox={`${x} ${y} ${width} ${height}`}>
+            <image
+              href={withRetry(face.url, retries)}
+              width="16"
+              height={16 * face.frames}
+              preserveAspectRatio="none"
+              style={{ imageRendering: "pixelated" }}
+              onError={onError}
+            />
+          </svg>
+          {/* Darken the side faces so the model reads as lit from above */}
+          {face.shade > 0 && <rect x={x} y={y} width={width} height={height} fill="black" fillOpacity={face.shade} />}
+        </g>
+      );
+    })}
   </svg>
 );
 
@@ -52,8 +55,26 @@ const ItemIconImage = ({ id, size, fallback }: Required<Pick<ItemIconProps, "id"
 
   if (!source || retries > 1) return <Placeholder size={size}>{fallback}</Placeholder>;
 
-  if (source.type === "cube") {
-    return <Cube key={retries} source={source} size={size} retries={retries} onError={onError} />;
+  if (source.type === "model") {
+    return <Model key={retries} source={source} size={size} retries={retries} onError={onError} />;
+  }
+
+  if (source.crop) {
+    const [x, y, w, h] = source.crop.area;
+    // The svg takes the proportions of the cropped area: in a square viewport, the pixels around the area
+    // (the next part of the texture) would show on its sides
+    const scale = size / Math.max(w, h);
+    return (
+      <svg key={retries} viewBox={`${x} ${y} ${w} ${h}`} width={w * scale} height={h * scale} className="shrink-0">
+        <image
+          href={withRetry(source.url, retries)}
+          width={source.crop.sheet[0]}
+          height={source.crop.sheet[1]}
+          style={{ imageRendering: "pixelated" }}
+          onError={onError}
+        />
+      </svg>
+    );
   }
 
   return (
@@ -70,7 +91,7 @@ const ItemIconImage = ({ id, size, fallback }: Required<Pick<ItemIconProps, "id"
   );
 };
 
-export const ItemIcon = ({ id, size = 20, fallback = null }: ItemIconProps) => (
+export const ItemIcon = ({ id, size = 20, fallback = <Box className="h-4 w-4 text-zinc-600" /> }: ItemIconProps) => (
   // key resets the retry state when the identifier changes
   <ItemIconImage key={id} id={id} size={size} fallback={fallback} />
 );
