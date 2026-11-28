@@ -39,6 +39,18 @@ export interface MinecraftStatus {
   logs: string[];
   uptime?: string | null;
 }
+export interface OllacraftDurability {
+  used: number;
+  max: number;
+}
+
+export interface OllacraftSlot {
+  name: string;
+  count: number;
+  // Only for tools and armor
+  durability?: OllacraftDurability | null;
+}
+
 export interface OllacraftQuest {
   id: string;
   amount: number;
@@ -84,7 +96,8 @@ export interface OllacraftStatus {
   } | null;
   quests: OllacraftQuest[];
   inventory: Record<string, number>;
-  inventory_slots: ({ name: string; count: number } | null)[];
+  inventory_slots: (OllacraftSlot | null)[];
+  equipment?: Record<"head" | "chest" | "legs" | "feet" | "offhand", OllacraftSlot | null> | null;
   last_action: OllacraftAction | null;
   recent_actions: OllacraftAction[];
   decision_source: string | null;
