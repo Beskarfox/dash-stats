@@ -6,10 +6,11 @@ import { MetricsOverview } from "@/components/organisms/MetricsOverview";
 import { ServicesSection } from "@/components/organisms/ServicesSection";
 import { HistorySection } from "@/components/organisms/HistorySection";
 import { DataTable } from "@/components/molecules/DataTable";
-import { MinecraftSection } from "@/components/organisms/MinecraftSection";
+import { MinecraftTabs } from "@/components/organisms/MinecraftTabs";
+import { useMinecraftData } from "@/hooks/useMinecraftData";
 import { BackupSection } from "@/components/organisms/BackupSection";
 import { metricsService, backupsService } from "@/services/api";
-import { SystemMetric, MinecraftStatus, BackupsStatusResponse } from "@/types";
+import { SystemMetric, BackupsStatusResponse } from "@/types";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -22,13 +23,13 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<"dashboard" | "services" | "history" | "minecraft" | "backups">("dashboard");
   const [timeRange, setTimeRange] = useState<"24h" | "7d" | "30d" | "all">("30d");
 
-  // Minecraft specific states
-  const [minecraftStatus, setMinecraftStatus] = useState<MinecraftStatus | null>(null);
-  const [minecraftLoading, setMinecraftLoading] = useState(false);
 
   // Backups specific states
   const [backupsStatus, setBackupsStatus] = useState<BackupsStatusResponse | null>(null);
   const [backupsLoading, setBackupsLoading] = useState(false);
+
+  // Data of the Minecraft tab (server and bot), fetched and polled only while that tab is shown
+  const minecraft = useMinecraftData(isMounted && activeTab === "minecraft");
 
   // Incremented on every history request: only the response to the latest request is applied,
   // so a slow response for an old time range can never overwrite the current one.
@@ -59,18 +60,6 @@ export default function Home() {
       }
     } catch (err) {
       console.error("Failed to fetch history metrics:", err);
-    }
-  };
-
-  const fetchMinecraftData = async (showLoading = false) => {
-    try {
-      if (showLoading) setMinecraftLoading(true);
-      const data = await metricsService.getMinecraftStatus();
-      setMinecraftStatus(data);
-    } catch (err) {
-      console.error("Failed to fetch Minecraft status:", err);
-    } finally {
-      if (showLoading) setMinecraftLoading(false);
     }
   };
 
@@ -115,15 +104,13 @@ export default function Home() {
     if (isMounted) {
       if (activeTab === "history") {
         fetchHistoryData(timeRange);
-      } else if (activeTab === "minecraft") {
-        fetchMinecraftData(true);
       } else if (activeTab === "backups") {
         fetchBackupsData(true);
       }
     }
   }, [activeTab, timeRange, isMounted]);
 
-  // Poll for data: poll latest every 5s, poll history every 30s if on history tab, poll minecraft every 5s if active
+  // Poll for data: poll latest every 5s, poll history every 30s if on history tab, poll backups every 10s if active
   useEffect(() => {
     if (isMounted) {
       const intervalLatest = setInterval(() => {
@@ -136,12 +123,6 @@ export default function Home() {
         }
       }, 30000);
 
-      const intervalMinecraft = setInterval(() => {
-        if (activeTab === "minecraft") {
-          fetchMinecraftData();
-        }
-      }, 5000);
-
       const intervalBackups = setInterval(() => {
         if (activeTab === "backups") {
           fetchBackupsData();
@@ -151,7 +132,6 @@ export default function Home() {
       return () => {
         clearInterval(intervalLatest);
         clearInterval(intervalHistory);
-        clearInterval(intervalMinecraft);
         clearInterval(intervalBackups);
       };
     }
@@ -162,7 +142,7 @@ export default function Home() {
     <div className="flex items-center gap-2.5">
       <div className="relative h-8 w-8 opacity-[0.65] shrink-0 select-none">
         <img
-          src="https://beskarfox.com/Assets/img/Beskarfox_TW.png"
+          src="/Beskarfox_TW.png"
           alt="Beskarfox Logo"
           className="h-full w-full object-contain"
           style={{ filter: "sepia(1) saturate(5) hue-rotate(230deg)" }}
@@ -171,7 +151,7 @@ export default function Home() {
       <h1 className="text-xl tracking-tight text-violet-300 font-poppins">
         Dashboard
       </h1>
-      {(loading || (activeTab === "minecraft" && minecraftLoading) || (activeTab === "backups" && backupsLoading)) && (
+      {(loading || minecraft.loading || (activeTab === "backups" && backupsLoading)) && (
         <Loader2 className="h-4 w-4 animate-spin text-violet-400/60 ml-1.5 shrink-0" />
       )}
     </div>
@@ -232,10 +212,11 @@ export default function Home() {
       charts={<HistorySection history={history} timeRange={timeRange} />}
       table={<DataTable data={history} />}
       minecraft={
-        <MinecraftSection 
-          status={minecraftStatus} 
-          loading={minecraftLoading} 
-          onRefresh={() => fetchMinecraftData(true)} 
+        <MinecraftTabs
+          status={minecraft.server}
+          loading={minecraft.loading}
+          ollacraft={minecraft.ollacraft}
+          ollacraftError={minecraft.ollacraftError}
         />
       }
       backups={

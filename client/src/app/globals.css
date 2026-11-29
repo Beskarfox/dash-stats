@@ -161,3 +161,21 @@
 .glass-btn-blended::after {
   display: none !important;
 }
+
+/* Played when a value changes: it fades back in from a lower opacity. Two identical animations are swapped to
+   restart it without remounting the element. */
+@theme {
+  --animate-update-a: update-a 700ms ease-out;
+  --animate-update-b: update-b 700ms ease-out;
+
+  @keyframes update-a {
+    from {
+      opacity: 0.25;
+    }
+  }
+  @keyframes update-b {
+    from {
+      opacity: 0.25;
+    }
+  }
+}

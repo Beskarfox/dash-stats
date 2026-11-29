@@ -28,6 +28,8 @@ services:
       - MINECRAFT_HOST=${MINECRAFT_HOST:-minecraft-paper}
       - MINECRAFT_PORT=${MINECRAFT_PORT:-25565}
       - MINECRAFT_LOG_PATH=${MINECRAFT_LOG_PATH:-/opt/minecraft/data/logs/latest.log}
+      - OLLACRAFT_API_URL=${OLLACRAFT_API_URL:-http://host.docker.internal:3100}
+      - OLLACRAFT_API_KEY=${OLLACRAFT_API_KEY:-}
     depends_on:
       - docker-socket-proxy
     networks:
@@ -38,7 +40,7 @@ services:
       - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      - "traefik.http.routers.stats-server.rule=Host(`api.stats.beskarfox.com`)"
+      - "traefik.http.routers.stats-server.rule=Host(`${TRAEFIK_API_HOST:?TRAEFIK_API_HOST must be set in .env}`)"
       - "traefik.http.routers.stats-server.entrypoints=websecure"
       - "traefik.http.routers.stats-server.tls=true"
       - "traefik.http.services.stats-server.loadbalancer.server.port=8000"
@@ -100,7 +102,7 @@ services:
       - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      - "traefik.http.routers.stats-client.rule=Host(`stats.beskarfox.com`)"
+      - "traefik.http.routers.stats-client.rule=Host(`${TRAEFIK_CLIENT_HOST:?TRAEFIK_CLIENT_HOST must be set in .env}`)"
       - "traefik.http.routers.stats-client.entrypoints=websecure"
       - "traefik.http.routers.stats-client.tls=true"
       - "traefik.http.services.stats-client.loadbalancer.server.port=3000"
